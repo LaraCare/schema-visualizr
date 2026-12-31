@@ -1,6 +1,6 @@
 {
     "name": "lara-care/schema-visualizr",
-    "description": "An UML package for larael helpping with the different diagrams visualization",
+    "description": "Local, interactive Laravel database diagrams from migrations and Eloquent models.",
     "type": "library",
     "license": "MIT",
     "autoload": {
@@ -13,16 +13,33 @@
             "role": "Developer",
             "name": "Jery Foto",
             "email": "jeryfoto@gmail.com",
-            "homepage": "https://jery-portal.vrecel.app/"
+            "homepage": "https://jery-portal.vercel.app/"
         }
     ],
-    "require": {},
-    "require-dev": {},
-    "minimum-stability": "dev",
-    "prefer-stable": true,
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^12.0 || ^13.0",
+        "illuminate/database": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0",
+        "nikic/php-parser": "^5.4"
+    },
+    "require-dev": {
+        "laravel/framework": "^12.0 || ^13.0"
+    },
     "config": {
-        "sort-packages": true,
-        "preferred-install": "dist",
-        "optimize-autoloader": true
+        "sort-packages": true
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "LaraCare\\SchemaVisualizr\\Providers\\SchemaVisualizrProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": [
+            "@php tests/run.php",
+            "@php tests/integration.php"
+        ]
     }
 }
