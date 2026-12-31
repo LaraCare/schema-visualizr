@@ -1,112 +1,197 @@
 # Schema Visualizr
 
-A development-only Laravel package for exploring database tables and Eloquent relationships. It reads PHP source, not database records. The browser viewer and standalone HTML report work without a CDN, Node, a frontend build, or published assets.
+[![Latest stable release](https://img.shields.io/packagist/v/lara-care/schema-visualizr)](https://packagist.org/packages/lara-care/schema-visualizr)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Package:** `lara-care/schema-visualizr` · **Namespace:** `LaraCare\SchemaVisualizr` · **License:** MIT
+**Turn Laravel migrations and Eloquent models into an interactive entity–relationship (ER) diagram.** Search for a column, trace a foreign key, or see which relationships exist only in your models.
 
-## Requirements
+Schema Visualizr reads PHP source files. It does not run migrations, invoke model methods, or query application records. Use the local viewer for a fresh scan on each page load, or export a standalone HTML report to open offline.
 
-- Laravel 12 with PHP 8.2+ or Laravel 13 with PHP 8.3+.
-- Composer 2. The package uses `nikic/php-parser` and Laravel's Illuminate components.
-- A modern browser for the interactive view. No running database is needed by the analyzer. Your application's own middleware or boot code may still require its usual services.
+[Quick start](#quick-start) · [Explore the diagram](#explore-the-diagram) · [Export](#export) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Upgrade from 1.x](#upgrade-from-1x)
 
-## Install from the ZIP
+## Quick start
 
-1. Extract the archive into your Laravel application so the package manifest is at `packages/schema-visualizr/composer.json`. If upgrading, use a clean directory rather than overlaying the previous package.
-2. Run these commands from the **application root**. If you already have a path repository for this package, skip the first command.
+Use **Composer 2** with Laravel 12 (PHP 8.2+) or Laravel 13 (PHP 8.3+). The viewer needs a modern browser. No Node.js, frontend build, CDN, or asset publishing is required.
 
-```sh
-composer config repositories.visualizr path packages/schema-visualizr
-composer require --dev "lara-care/schema-visualizr:@dev"
-php artisan optimize:clear
+From your Laravel application's root, install the [Packagist package](https://packagist.org/packages/lara-care/schema-visualizr) as a development dependency:
+
+```bash
+composer require --dev "lara-care/schema-visualizr:^2.0"
 php artisan visualizr:generate
 ```
 
-The `@dev` constraint applies only to this local, untagged package. No registry publication is required. If you use Composer's `dont-discover`, add `LaraCare\SchemaVisualizr\Providers\SchemaVisualizrProvider::class` to `bootstrap/providers.php` manually.
+Laravel discovers the service provider automatically. Open `storage/app/schema-visualizr/schema.html` in a browser. This file is a snapshot: regenerate it with `php artisan visualizr:generate --force` after changing the schema.
 
-3. Open `storage/app/schema-visualizr/schema.html` in a browser, or with `APP_ENV=local` start your app and visit `/svr`. For example, `php artisan serve` normally serves the page at `http://127.0.0.1:8000/svr`. Refresh to rescan the files. The viewer does not run migrations.
+**Prefer a fresh diagram on every reload?** Set `APP_ENV=local` in your application's `.env`, then run:
 
-**Keep the viewer private.** Install as a development dependency and do not expose the local development server publicly. The route requires the local environment, even when routes are cached. Generated reports contain schema and source metadata; do not place them in `public/` unless you intend to share that information.
-
-## Generate reports
-
-```sh
-php artisan visualizr:generate                            # Interactive HTML
-php artisan visualizr:generate --format=json             # Complete graph
-php artisan visualizr:generate --format=mermaid          # Mermaid ER diagram
-php artisan visualizr:generate --strict --force          # Replace only on a clean scan
-php artisan visualizr:generate --output=docs/schema.html
+```bash
+php artisan serve
 ```
 
-The default location is `storage/app/schema-visualizr/`, with filenames `schema.html`, `schema.json`, and `schema.mmd`. A relative `--output` path resolves from the application root. An existing file is protected unless you pass `--force`. The command returns a nonzero exit code on invalid options, an empty scan, write errors, or warnings in strict mode. Without `--strict`, the export includes any scan warnings.
+Visit [http://127.0.0.1:8000/svr](http://127.0.0.1:8000/svr), or use the address printed by Artisan and append `/svr`. Reload the page to scan the latest source. You do not need to generate a file first.
+
+> **Keep diagrams private.** Reports can reveal table names, relationships, and source locations. Keep them outside `public/` and review them before sharing. The viewer is restricted to the local environment. The CLI can still generate reports when the viewer is disabled.
 
 ## Explore the diagram
 
-- Click a table to inspect its model, column definitions, indexes, relationships and source locations. Expand a column for its nullability, type and migration line.
-- Search for a table or column. Choose a result to center that table. **Focus on related tables** isolates it and its immediate neighbors.
-- Drag a table to reposition it. Drag the background to pan, scroll or pinch to zoom, and use **Fit diagram** to recenter. **Auto layout** restores the initial positions. The viewer never writes to the Laravel project.
-- `+` / `−` zoom, `0` fits the diagram, `/` focuses search, and Escape clears the selection or closes the mobile inspector.
-- **Export → PNG image** captures the visible graph with its current layout and filters. **Schema JSON** exports the complete analysis, not just the focused tables. Layout changes last only for the current page.
+Suppose the `orders` migration contains `$table->foreignId('user_id')->constrained();` and the `Order` model's `user()` method returns `$this->belongsTo(User::class)`. The diagram shows one link from `orders.user_id` to `users.id`, with the Eloquent method attached to that link.
 
-| Mark | Meaning |
+If you remove `constrained()` but retain the model relationship, the link becomes **Eloquent only**. A column named `user_id` is not, by itself, evidence of a foreign key.
+
+| Diagram mark | Meaning |
 | --- | --- |
-| PK / FK / UK | Primary key / declared foreign key / single-column unique key |
+| Solid blue line | Foreign key declared in a migration |
+| Dashed purple line | Eloquent association without a matching constraint |
+| `PK` / `FK` / `UK` | Primary key / foreign key / single-column unique key |
 | `?` | Nullable column |
-| Solid blue | Migration-declared constraint |
-| Dashed purple | Eloquent association without a matching constraint |
-| 1 / N | One / many at that end of the link. A unique foreign key can make an association one-to-one. |
+| `1` / `N` | One / many at that end of the link |
 
-A composite unique index appears in Details, not as a separate UK on each constituent column. A matching Eloquent method enriches a foreign key rather than adding a second line. An unconstrained `foreignId()` is a column, not a database constraint.
+- Press `/` to search for a table or column. Select a result to center its table.
+- Select a table to inspect its model, columns, indexes, and relationships. Expand a column to see its type, nullability, and source location. Composite unique indexes appear in **Details**.
+- Choose **Focus on related tables** to isolate the selected table and its immediate neighbors. Use **Show all tables** to return.
+- Drag tables to rearrange them or drag the background to pan. Use `+` and `-` to zoom, `0` to fit the diagram, and **Auto layout** to reset positions. Layout changes are temporary.
 
-## Configure scan paths
+## Export
 
-```sh
+Run these commands from the application root. Each format writes to `storage/app/schema-visualizr/` by default.
+
+| Command | Output | Use |
+| --- | --- | --- |
+| `php artisan visualizr:generate` | `schema.html` | Offline interactive viewer |
+| `php artisan visualizr:generate --format=json` | `schema.json` | Full graph, including tables, edges, and warnings |
+| `php artisan visualizr:generate --format=mermaid` | `schema.mmd` | Mermaid ER diagram source |
+
+To choose a different destination, pass `--output`. Relative paths start at the Laravel project root.
+
+```bash
+php artisan visualizr:generate --output=storage/app/diagrams/catalog.html
+```
+
+The command protects existing files. To replace a report **only when the scan has no warnings**, use:
+
+```bash
+php artisan visualizr:generate --strict --force
+```
+
+Without `--strict`, a scan can produce a report with warnings. An empty scan, invalid options, or a write failure returns a nonzero exit code.
+
+In the viewer, **Export → PNG image** captures the current layout and filters. **Export → Schema JSON** includes the complete graph, even when you have focused on a single table.
+
+## Configuration
+
+The defaults scan `database/migrations` and `app/Models` recursively. To change the scan paths, skip tables, or customize the route, publish the configuration:
+
+```bash
 php artisan vendor:publish --tag=schema-visualizr-config
 ```
 
-Edit `config/schema-visualizr.php`. Example:
+Edit `config/schema-visualizr.php`. For example, a project with a separate billing module could use:
 
 ```php
+<?php
+
 return [
     'enabled' => env('SCHEMA_VISUALIZR_ENABLED', true),
     'prefix' => 'svr',
     'middleware' => ['web', 'auth'],
-    'migrations' => [database_path('migrations'), base_path('modules/Billing/migrations')],
-    'models' => [app_path('Models'), app_path('Domains/Billing/Models')],
+    'migrations' => [
+        database_path('migrations'),
+        base_path('modules/Billing/migrations'),
+    ],
+    'models' => [
+        app_path('Models'),
+        app_path('Domains/Billing/Models'),
+    ],
     'exclude' => ['cache', 'cache_locks', 'failed_jobs'],
 ];
 ```
 
-Paths are scanned recursively. Use one logical schema per scan and keep paths narrow. Set `SCHEMA_VISUALIZR_ENABLED=false` to disable the web viewer without disabling the command. Rebuild or clear cached configuration and routes after changes. The legacy `/class-diagram` URL remains available independently of the configurable prefix.
+Use directories that exist in your project. The `exclude` list takes exact table names and removes their links from the diagram. Keep each scan to one logical schema.
 
-## What the scanner understands
+- **Disable the web viewer:** set `SCHEMA_VISUALIZR_ENABLED=false` in `.env`. This leaves the command available.
+- **Change the URL:** set `prefix` to a path such as `tools/schema`. The legacy `/class-diagram` alias remains available independently of the prefix while the local viewer is enabled.
+- **Refresh cached settings:** after changing the environment or routes, run `php artisan config:clear` and `php artisan route:clear`.
 
-1. **Models:** resolves namespaces, imported aliases, commonly used Eloquent base classes, local inheritance, explicit table names and primary keys, and UUID/ULID conventions. It does not instantiate models, invoke methods, or treat `$fillable` as proof that a column exists.
-2. **Migrations:** reads `up()` in filename order. It handles literal `Schema::create`, `table`, `rename`, `drop` and `dropIfExists` operations, common Blueprint types, timestamps, soft deletes, morph columns, index declarations, changes and column renames. It recognizes `foreignId`, `foreignIdFor`, UUID/ULID equivalents, `constrained()`, explicit `foreign()->references()->on()` chains, composite keys and referential actions.
-3. **Relationships:** reads direct returned Eloquent calls including `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, common morph methods and through associations. Pivot tables are connected when present. A `morphTo()` without a concrete target appears in Details, not as an invented foreign key.
-4. **Merge:** the graph uses migration columns as the source of truth. Models without a matching migration appear with a warning and no fabricated columns. The JSON contains `version`, `tables`, `edges`, and `warnings`; edges retain their source, column lists, cardinality and matching methods.
+## What the scan can tell you
 
-### Limits
+The analyzer reads migration `up()` methods in filename order. It tracks common Blueprint column types, nullability, indexes, foreign keys, and operations such as renames, changes, and drops. It also recognizes directly returned Eloquent relationships, including `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, and common polymorphic and through relationships.
 
-This is a **static view of source code**, not a live database audit. It cannot verify which migrations ran, driver-specific SQL types, or drift in a deployed database. It does not interpret arbitrary raw SQL, database dumps, blueprint macros, application helpers, dynamic target expressions, conditionals, loops, or runtime table and key overrides. Some unsupported patterns yield warnings; others may be missed. Review the generated graph against your code before relying on it. Complex graphs may need manual repositioning. Mermaid normalizes identifiers and type punctuation; use HTML or JSON for exact source labels.
+Migrations supply the column definitions. A model without a matching migration appears with a warning rather than columns inferred from `$fillable`. A `morphTo()` relationship without a concrete target appears in **Details**, not as an invented foreign key.
+
+**This is a source diagram, not an audit of a running database.** It cannot tell you which migrations ran or whether the deployed database has drifted. Raw SQL, schema dumps, macros, helpers, conditionals, loops, and runtime overrides can produce incomplete results, sometimes without warnings. Use HTML or JSON for exact source labels; Mermaid normalizes some identifiers and type names.
 
 ## PHP API
+
+In a development environment, resolve the diagram service from Laravel's container:
 
 ```php
 use LaraCare\SchemaVisualizr\Services\Diagram;
 
 $diagram = app(Diagram::class);
-$graph = $diagram->schema();
-$html = $diagram->generate('html');
-$mermaid = $diagram->generate();  // Mermaid ER text
+
+$graph = $diagram->schema();           // Array: version, tables, edges, warnings
+$html = $diagram->generate('html');    // Standalone HTML string
+$json = $diagram->generate('json');    // JSON string
+$mermaid = $diagram->generate();       // Mermaid ER source
 ```
 
-## Upgrading from the original package
+The PHP API returns content without writing a file. Unlike the Artisan command, `generate()` defaults to Mermaid.
 
-The Composer name, provider namespace, `visualizr:generate` and common diagram URLs are retained. The command now defaults to HTML instead of writing Mermaid text to a `.puml` file. The PHP service's default export is an ER diagram, not a UML class diagram. The old reflection parser, contact page, bundled site assets and asset publishing tag are removed. Remove any previously published `public/vendor/lara-care/schema-visualizr` files after confirming they are no longer referenced.
+## Troubleshooting
 
-## Development and verification
+### Artisan reports no commands in the "visualizr" namespace
 
-From the **package root**, run `composer install` then `composer test`. Tests use a six-table example and temporary fixtures, including composite and self-referential keys, model-only links, migration changes, malformed files, non-execution checks, package discovery, CLI exports and viewer access controls. The example contains no application data.
+Check the installed version and refresh Laravel's package discovery:
 
-Original package by Jery Foto.
+```bash
+composer show lara-care/schema-visualizr
+php artisan package:discover
+php artisan list visualizr
+```
+
+- **Installed version is 1.0.0:** follow [Upgrade from 1.x](#upgrade-from-1x). That release does not register the command. Clearing caches or manually registering its provider will not fix it.
+- **The package is missing:** install it using the [quick start](#quick-start). A deployment using `composer install --no-dev` intentionally omits it.
+- **Version 2.x is installed:** check `extra.laravel.dont-discover` in the application's `composer.json` for `*` or `lara-care/schema-visualizr`. If discovery is deliberately disabled, add this entry to the existing array in `bootstrap/providers.php` in an application that always installs development dependencies:
+
+```php
+LaraCare\SchemaVisualizr\Providers\SchemaVisualizrProvider::class,
+```
+
+If your deployment omits development dependencies, prefer automatic discovery so Laravel does not try to load an absent provider.
+
+### The viewer returns 404
+
+Check that `APP_ENV=local` and `SCHEMA_VISUALIZR_ENABLED=true`, then confirm the configured prefix. Clear the configuration and route caches, then run `php artisan route:list --path=svr` with your prefix. If you added `auth` middleware, sign in first.
+
+### The report is empty, incomplete, or already exists
+
+Check the configured scan directories, excluded tables, and reported warnings. For an existing file, choose a new `--output` path or use `--force` to replace it. If the table exists only in a database dump or raw SQL, it may not appear in the diagram.
+
+## Upgrade from 1.x
+
+A `^1.0` constraint will not select version 2. If the package is already in `require-dev`, run the install command from [Quick start](#quick-start). If it is in `require`, move it to `require-dev` and upgrade:
+
+```bash
+composer remove lara-care/schema-visualizr --no-update && \
+  composer require --dev "lara-care/schema-visualizr:^2.0"
+php artisan list visualizr
+```
+
+If you previously installed a ZIP through a Composer path repository, remove the local repository entry for this package before switching to Packagist. Keep any unrelated repositories.
+
+- The command now defaults to `schema.html`. For Mermaid, use `--format=mermaid` and update scripts that expected a `.puml` file.
+- The PHP service now generates ER diagrams rather than UML class diagrams.
+- The old asset publishing tag is no longer needed. Remove previously published assets only after confirming your application no longer uses them.
+
+## Development and license
+
+From a clone of the [package repository](https://github.com/LaraCare/schema-visualizr), run:
+
+```bash
+composer install
+composer test
+```
+
+The suite covers schema analysis, discovery, viewer access, exports, and overwrite protection. For a [bug report](https://github.com/LaraCare/schema-visualizr/issues), include your PHP, Laravel, and package versions, the command or URL, and a minimal migration or model that reproduces the issue. Remove private data before posting.
+
+Created by **Jery Foto**. Distributed under the [MIT license](LICENSE).

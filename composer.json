@@ -41,5 +41,10 @@
             "@php tests/run.php",
             "@php tests/integration.php"
         ]
-    }
+    },
+    "repositories": [{
+        "name": "visualizr",
+        "type": "path",
+        "url": "packages/schema-visualizr"
+    }]
 }
