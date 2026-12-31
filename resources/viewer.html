@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Schema Visualizr</title>
+<style>/*VIEWER_CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>Schema Visualizr</div>
+  <div class="project" id="project"></div>
+  <div class="tools">
+    <button id="warnings" hidden></button>
+    <button class="toolbar" id="layout" title="Reset positions and fit diagram"><span class="ico layout"></span><span>Auto layout</span></button>
+    <button class="toolbar" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode"><span class="ico moon"></span></button>
+    <div class="export">
+      <button id="export" aria-expanded="false" class="primary"><span class="ico download"></span>Export<span class="ico down"></span></button>
+      <div id="formats" hidden><button data-format="png">PNG image</button><button data-format="json">Schema JSON</button></div>
+    </div>
+    <button id="toggle" aria-label="Toggle inspector" aria-expanded="true" title="Toggle inspector"><span class="ico panel"></span></button>
+  </div>
+</header>
+<main>
+  <section id="viewport" aria-label="Schema diagram" tabindex="0">
+    <canvas id="lines" aria-hidden="true"></canvas>
+    <div id="world"></div>
+    <div id="empty" hidden>No tables found. Check your migration and model paths.</div>
+    <div class="zoom">
+      <button id="plus" aria-label="Zoom in" title="Zoom in">+</button>
+      <button id="fit" aria-label="Fit diagram" title="Fit diagram"><span class="ico fit"></span></button>
+      <button id="minus" aria-label="Zoom out" title="Zoom out">−</button>
+      <output id="percent">100%</output>
+    </div>
+    <button id="clear" hidden>Show all tables ×</button>
+    <div id="toast" role="status" hidden></div>
+  </section>
+  <aside id="side" aria-label="Schema inspector">
+    <div class="tabs">
+      <button id="tables" aria-pressed="true">Tables</button>
+      <button id="details" aria-pressed="false">Details</button>
+      <button id="close" aria-label="Close inspector">×</button>
+    </div>
+    <div id="browse">
+      <label class="search"><span class="ico searchIcon"></span><input id="search" type="search" placeholder="Search tables or columns" aria-label="Search tables or columns" autocomplete="off"></label>
+      <div id="list"></div>
+      <div class="options">
+        <h2>Display</h2>
+        <label>Column types<input type="checkbox" id="types" checked></label>
+        <label>Foreign keys<input type="checkbox" id="foreign" checked></label>
+        <label>Eloquent-only links<input type="checkbox" id="eloquent" checked></label>
+      </div>
+    </div>
+    <div id="info" hidden></div>
+  </aside>
+</main>
+<footer>
+  <div id="stats"></div>
+  <div class="legend"><span><i class="solid"></i>Foreign key</span><span><i class="dashed"></i>Eloquent only</span></div>
+</footer>
+<script type="application/json" id="data">/*SCHEMA_DATA*/</script>
+<script>/*VIEWER_JS*/</script>
+</body>
+</html>

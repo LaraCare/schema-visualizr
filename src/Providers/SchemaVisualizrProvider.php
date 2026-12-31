@@ -1,32 +1,37 @@
 <?php
 
+declare(strict_types=1);
+
 namespace LaraCare\SchemaVisualizr\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use LaraCare\SchemaVisualizr\Commands\VisualizrCommand;
+use LaraCare\SchemaVisualizr\Services\Viewer;
 
-class SchemaVisualizrProvider extends ServiceProvider
+final class SchemaVisualizrProvider extends ServiceProvider
 {
-    /**
-     * Bootstrap services.
-     *
-     * @return void
-     */
-    public function boot()
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../../config/schema-visualizr.php', 'schema-visualizr');
+    }
+
+    public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([
-                \LaraCare\SchemaVisualizr\Commands\VisualizrCommand::class,
-            ]);
+            $this->commands([VisualizrCommand::class]);
+            $this->publishes([
+                __DIR__.'/../../config/schema-visualizr.php' => config_path('schema-visualizr.php'),
+            ], 'schema-visualizr-config');
         }
-
-        // Register routes
-        $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
-
-        // Register views
-        $this->loadViewsFrom(__DIR__ . '/../resources/views', 'schema-visualizr');
-        // ✅ Publish CSS/JS assets
-        $this->publishes([
-            __DIR__.'/../../public' => public_path('vendor/lara-care/schema-visualizr'),
-        ], 'schema-visualizr-assets');
+        if (! $this->app->environment('local') || ! config('schema-visualizr.enabled')) {
+            return;
+        }
+        $router = $this->app->make('router');
+        $prefix = trim(config('schema-visualizr.prefix'), '/');
+        $middleware = config('schema-visualizr.middleware');
+        foreach (['' => 'index', '/diagrams' => 'diagrams', '/diagrams/class' => 'class'] as $suffix => $name) {
+            $router->get($prefix.$suffix, Viewer::class)->middleware($middleware)->name('schema-visualizr.'.$name);
+        }
+        $router->get('class-diagram', Viewer::class)->middleware($middleware)->name('schema-visualizr.legacy');
     }
 }
